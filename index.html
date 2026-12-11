@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Z3LIX Music</title>
+<style>
+:root{--bg:#160a2b;--panel:#271447;--violet:#9d5cff;--lilac:#e3ceff;--pink:#ff6bd6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--lilac);font-family:system-ui,sans-serif;padding:20px 16px 40px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+header svg{width:56px;height:56px}
+h1{font-size:26px;color:#fff;font-style:italic}
+#player{background:var(--panel);border-radius:24px 24px 24px 4px;overflow:hidden;margin-bottom:20px;min-height:160px;display:grid;place-items:center;text-align:center}
+#player iframe{width:100%;border:0;display:block}
+#player audio{width:92%}
+input[type=url],input[type=text]{width:100%;padding:14px;border-radius:12px;border:2px solid var(--panel);background:#0f061f;color:#fff;font-size:16px;margin-bottom:8px}
+button,.btn{background:var(--violet);color:#fff;border:0;border-radius:99px;padding:12px 18px;font-size:15px;font-weight:700;display:inline-block}
+.file{background:var(--panel);margin-left:8px}
+h2{font-size:18px;margin:24px 0 8px;color:#fff}
+li{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--panel)}
+li span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+li.on span{color:var(--pink);font-weight:700}
+li button{padding:8px 12px;background:var(--panel)}
+</style>
+</head>
+<body>
+<header>
+<svg viewBox="0 0 100 100" aria-label="โลโก้">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff6bd6"/><stop offset="1" stop-color="#6a2cff"/></linearGradient></defs>
+<path d="M50 3C80 3 97 22 97 50S78 97 50 97H3V50C3 22 20 3 50 3Z" fill="url(#g)"/>
+<path d="M28 30H70L32 70H74" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M16 46V58M84 42V62" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+</svg>
+<h1>Z3LIX Music</h1>
+</header>
+
+<div id="player"><p>วางลิงก์เพลงด้านล่าง<br>แล้วกดเพิ่มเพลง</p></div>
+
+<input id="url" type="url" placeholder="ลิงก์ YouTube หรือ Spotify">
+<input id="name" type="text" placeholder="ชื่อเพลง">
+<button id="add">เพิ่มเพลง</button>
+<label class="btn file">เปิดเพลงในเครื่อง<input id="files" type="file" accept="audio/*" multiple hidden></label>
+
+<h2>เพลย์ลิสต์ของฉัน</h2>
+<ul id="list"></ul>
+
+<script>
+const $ = id => document.getElementById(id);
+let songs = [];
+try { songs = JSON.parse(localStorage.getItem('songs')) || []; } catch (e) {}
+let current = null;
+
+function save() {
+  try { localStorage.setItem('songs', JSON.stringify(songs.filter(s => s.type !== 'file'))); } catch (e) {}
+}
+
+function parse(link) {
+  let m = link.match(/(?:youtu\.be\/|[?&]v=|shorts\/)([\w-]{11})/);
+  if (m) return { type: 'yt', id: m[1] };
+  m = link.match(/open\.spotify\.com\/(?:intl-[\w-]+\/)?(track|album|playlist)\/(\w+)/);
+  if (m) return { type: 'sp', id: m[1] + '/' + m[2] };
+  return null;
+}
+
+function play(song) {
+  current = song;
+  const box = $('player');
+  box.innerHTML = '';
+  const el = document.createElement(song.type === 'file' ? 'audio' : 'iframe');
+  if (song.type === 'file') {
+    el.src = song.id;
+    el.controls = true;
+    el.autoplay = true;
+    el.onended = () => {
+      const files = songs.filter(s => s.type === 'file');
+      const next = files[files.indexOf(song) + 1];
+      if (next) play(next);
+    };
+  } else {
+    el.allow = 'autoplay; encrypted-media; fullscreen';
+    el.referrerPolicy = 'strict-origin-when-cross-origin';
+    el.height = song.type === 'yt' ? 220 : 152;
+    el.src = song.type === 'yt'
+      ? 'https://www.youtube.com/embed/' + song.id + '?autoplay=1&playsinline=1'
+      : 'https://open.spotify.com/embed/' + song.id;
+  }
+  box.appendChild(el);
+  render();
+}
+
+function render() {
+  const list = $('list');
+  list.innerHTML = songs.length ? '' : '<li>ยังไม่มีเพลง เพิ่มเพลงแรกได้เลย</li>';
+  songs.forEach((song, i) => {
+    const li = document.createElement('li');
+    if (song === current) li.className = 'on';
+    const title = document.createElement('span');
+    title.textContent = song.name;
+    title.onclick = () => play(song);
+    const del = document.createElement('button');
+    del.textContent = 'ลบ';
+    del.onclick = () => { songs.splice(i, 1); save(); render(); };
+    li.append(title, del);
+    list.appendChild(li);
+  });
+}
+
+$('add').onclick = () => {
+  const song = parse($('url').value.trim());
+  if (!song) return alert('ลิงก์ไม่ถูกต้อง ใช้ลิงก์ YouTube หรือ Spotify');
+  song.name = $('name').value.trim() || (song.type === 'yt' ? 'เพลง YouTube' : 'เพลง Spotify');
+  songs.push(song);
+  $('url').value = $('name').value = '';
+  save();
+  play(song);
+};
+
+$('files').onchange = e => {
+  for (const f of e.target.files) {
+    songs.push({ type: 'file', id: URL.createObjectURL(f), name: f.name });
+  }
+  render();
+};
+
+render();
+</script>
+</body>
+</html>
